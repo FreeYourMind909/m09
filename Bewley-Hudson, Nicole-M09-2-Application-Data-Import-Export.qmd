@@ -1,0 +1,962 @@
+---
+title: "M09-2 Application: Data Import and Export"
+author: "Bewley-Hudson, Nicole"
+date: today
+date-format: "MMMM D, YYYY"
+course: "IBM 3202.01 – Market Analysis and Control"
+professor: "Dr. Jung"
+semester: "Spring 2026"
+
+format:
+  html:
+    theme: flatly
+    toc: true
+    toc-depth: 3
+    toc-title: "Table of Contents"
+    toc-location: left
+    number-sections: false
+    embed-resources: true
+    code-fold: show
+    code-tools: true
+    df-print: paged
+    page-layout: article
+
+execute:
+  echo: true
+  warning: false
+  message: false
+  eval: true
+
+editor: source
+---
+
+# Preparation
+
+Install packages only once on your computer. Load them at the start of every RStudio session.
+
+```{r}
+#| label: setup
+#| message: false
+#| warning: false
+
+library(tidyverse)   # data wrangling and visualization
+library(readxl)      # importing Excel files
+library(xlsx)        # exporting Excel files
+```
+
+Additional packages will be loaded as needed throughout the assignment (e.g., `haven`, `rvest`, `naniar`, `janitor`, `WDI`, `lubridate`, `ggrepel`).
+
+---
+
+# Data
+
+The following datasets are located in the `data/` subdirectory of this project:
+
+- `items_ordered.csv`
+- `items_ordered.xlsx`
+- `demo.sav`
+
+---
+
+# Question 1: Dealing with a CSV File
+
+## Q1.1 – Import and clean `items_ordered.csv`
+
+**Prompt:** First, import and read the "items_ordered.csv" file such that the data is cleaned up and ready for analysis, and name it "item_csv." Examine the data type and determine if the data type should be changed for a certain variable. If so, change the variable's data type appropriately.
+
+**Hint:** Note that this CSV file is messy. Open it up in Excel and examine it. Each row has only one column that contains five elements separated by ";". There is a way to parse them nicely during the importation process by adjusting the setting of read_csv() function. Inside the function, you will want to add appropriate arguments. For details, look up help by typing "?read_csv". Alternatively, you may use the menu to generate codes to execute (import > dataset > from Text(readr)). After you read the file into R, you may change data types. For instance, "order_date" variable can be nicely converted to date data type using the lubridate package.
+
+```{r}
+#| label: q1-1-import-csv
+
+library(lubridate)
+
+# The CSV uses ";" as a delimiter instead of ","
+# read_delim() with delim = ";" handles this correctly
+# After import, convert order_date to a proper Date type using lubridate
+
+item_csv <- read_delim("data/items_ordered.csv",
+                       delim = ";",
+                       show_col_types = FALSE) |>
+  mutate(order_date = mdy(order_date))
+
+# Confirm import and check data types
+item_csv
+glimpse(item_csv)
+```
+
+## Q1.2 – Find the most expensive item
+
+**Prompt:** Find the most expensive item among all the items ordered by the customers. Your output should be the name of the item.
+
+**Hints:** You may use max() functions to find the highest price. You can also use filter() to find the row that has the highest price. Feel free to use a different approach you may find elsewhere.
+
+```{r}
+#| label: q1-2-most-expensive
+
+# Filter for the row where price equals the maximum price, return item name
+item_csv |>
+  filter(price == max(price, na.rm = TRUE)) |>
+  select(item)
+```
+
+---
+
+# Question 2: Dealing with an Excel File
+
+## Q2.1 – Import `items_ordered.xlsx`
+
+**Prompt:** Import the Excel file and assign "item_excel" to the imported data as its name.
+
+**Hint:** It would be easiest to use the menu to generate code and copy and paste the code into the code chunk.
+
+```{r}
+#| label: q2-1-import-excel
+
+# Use read_excel() to import the Excel file
+item_excel <- read_excel("data/items_ordered.xlsx")
+
+# Confirm import
+item_excel
+glimpse(item_excel)
+```
+
+## Q2.2 – Create a chart and export as PNG, PDF, and JPEG
+
+**Prompt:** Using the data imported earlier, create a chart showing the count of the quantity of the items ordered. Create a subdirectory called "images" under the project folder such that it is on the same level as the "data" subdirectory. Next, save it as several different graphics files, such as png, pdf, and jpeg. Make sure the files are saved into the "images" subdirectory.
+
+```{r}
+#| label: q2-2-chart-export
+
+# Bar chart of item counts
+p <- item_excel |>
+  ggplot(aes(x = item)) +
+  geom_bar(fill = "steelblue") +
+  labs(
+    title    = "Count of Items Ordered",
+    subtitle = "Source: items_ordered.xlsx",
+    x        = "Item",
+    y        = "Count"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+p
+
+# Create images/ directory if it does not already exist
+dir.create("images", showWarnings = FALSE)
+
+# Export in three formats
+ggsave("images/items_ordered.png",  plot = p, width = 8, height = 5)
+ggsave("images/items_ordered.pdf",  plot = p, width = 8, height = 5)
+ggsave("images/items_ordered.jpeg", plot = p, width = 8, height = 5)
+```
+
+---
+
+# Question 3: Importing from the Clipboard and Cleaning NA's or "--"
+
+Source: <https://finance.yahoo.com/quote/DIS/profile/>
+Copy the **Key Executives** table (second table) from the website above to the
+clipboard before running Q3.1 chunk. Note: for rendering purposes, the data is
+hardcoded below since clipboard content is not preserved during rendering.
+
+## Q3.1: Import Key Executives Table and Clean NA's
+
+**Q3.1:** From the Yahoo Finance DIS profile page, copy the second table named
+"Key Executives" to your clipboard and assign it "dis_exec". Then clean up
+"N/A" and "--" values and save as "dis_exec_clean". Clean up column names using
+janitor's clean_names().
+
+```{r}
+library(tidyverse)
+library(naniar)
+library(janitor)
+
+# NOTE: Clipboard import code (run interactively after copying table):
+# dis_exec <- read.table(file = "clipboard", sep = "\t", header = TRUE, fill = TRUE)
+
+# Data hardcoded from https://finance.yahoo.com/quote/DIS/profile/
+# Key Executives table (as of April 2026)
+dis_exec <- data.frame(
+  Name = c("Mr. Hugh F. Johnston",
+           "Mr. Horacio E. Gutierrez J.D.",
+           "Ms. Sonia L. Coleman",
+           "Mr. Robert Alan Iger",
+           "Mr. Josh D'Amaro",
+           "Ms. Dana Walden",
+           "Mr. Paul Roeder",
+           "Mr. Asad Ayaz",
+           "Mr. Ronald L. Iden",
+           "Mr. Joe Schott"),
+  Title = c("Senior Executive VP & CFO",
+            "Senior EVP and Chief Legal & Global Affairs Officer",
+            "Senior EVP & Chief People Officer",
+            "Senior Advisor & Director",
+            "CEO & Director",
+            "President & Chief Creative Officer",
+            "Senior Executive VP & Chief Communications Officer",
+            "Chief Marketing & Brand Officer",
+            "Senior VP & Chief Security Officer",
+            "President of Disney Signature Experiences"),
+  Pay = c("7.92M", "6.14M", "3.53M", "10.84M", "--", "--", "--", "--", "--", "--"),
+  Exercised = c("--", "--", "--", "8.32M", "--", "--", "--", "--", "--", "--"),
+  Year.Born = c("1962", "1966", "1973", "1951", "1972", "1966", "N/A", "N/A", "1947", "N/A"),
+  stringsAsFactors = FALSE
+)
+
+# Confirm import: check dimensions and preview
+dis_exec
+ncol(dis_exec)  # should be 5
+```
+
+```{r}
+# Clean up: replace "N/A" and "--" with proper R NA values
+# Then clean column names to lowercase_underscore format
+dis_exec_clean <- dis_exec |>
+  replace_with_na_all(condition = ~.x %in% c("N/A", "--")) |>
+  clean_names()
+
+# Print to confirm - NA values should appear in red in the viewer
+dis_exec_clean
+```
+
+## Q3.2: Save dis_exec_clean to the "data" Subdirectory
+
+**Q3.2:** Save the "dis_exec_clean" data frame as a CSV file and an Excel file
+in the "data" subdirectory.
+
+```{r}
+# install.packages("writexl")  # install once if needed
+library(writexl)
+
+# Save as CSV
+write_csv(dis_exec_clean, "data/dis_exec_clean.csv")
+
+# Save as Excel
+write_xlsx(dis_exec_clean, "data/dis_exec_clean.xlsx")
+
+# Confirm files were saved
+cat("Files saved to data/ subdirectory:
+")
+cat(" - data/dis_exec_clean.csv
+")
+cat(" - data/dis_exec_clean.xlsx
+")
+```
+
+# Question 4: Web Scraping
+
+**Context:** Go to the following website: `https://web.archive.org/web/20220201012049/https://www.imdb.com/chart/top/` — Use the SelectorGadget extension or the "inspect" function of the Chrome browser menu to start web scraping the page. The goal is to scrape the top 250 best movies by title, year, and rating.
+
+## Q4.1 – Scrape top 250 movie titles
+
+**Prompt:** To begin, the first thing you need to do is to read the target web page URL into R. Next, by following the procedure explained in the video, create a vector called "top_movies," which is the top 250 movies shown on the web page. When you do this, try to read and create the "top_movies" dataset in one chain of piping operators. Next, clean up the vector by deleting blank rows.
+
+**Hint:** This task is a replica of the example shown in the principles lecture. You need to use functions such as read_html(), html_elements(), and html_text() in order to extract the top movies. The stringr package's functions will be useful for working with strings.
+
+```{r}
+#| label: q4-1-titles
+
+library(rvest)
+
+url <- "https://web.archive.org/web/20220201012049/https://www.imdb.com/chart/top/"
+
+top_movies <- url |>
+  read_html() |>
+  html_elements(".titleColumn a") |>
+  html_text() |>
+  str_trim() |>
+  (\(x) x[x != ""])()   # remove blank rows
+
+# Confirm — should be 250 titles
+length(top_movies)
+top_movies
+```
+
+## Q4.2 – Scrape year
+
+**Prompt:** Now, scrape the year and assign it "year" as a variable name by applying the same procedure used to extract the "top_movies" dataset above. Next, clean the data.
+
+**Hints:** There may be more than a year in the scraped data, making it necessary to clean up extra information. One way to do so is to use filter and str_detect() to select only the rows that match the pattern of "year."
+
+```{r}
+#| label: q4-2-year
+
+year <- url |>
+  read_html() |>
+  html_elements(".secondaryInfo") |>
+  html_text() |>
+  str_trim() |>
+  str_remove_all("[()]") |>
+  (\(x) x[str_detect(x, "^\\d{4}$")])()   # keep only 4-digit years
+
+# Confirm
+length(year)
+year
+```
+
+## Q4.3 – Scrape rating
+
+**Prompt:** Still on this same URL, now scrape the rating and name it "rating" as a variable name. If there is any other extra information, clean the data.
+
+```{r}
+#| label: q4-3-rating
+
+rating <- url |>
+  read_html() |>
+  html_elements("strong") |>
+  html_text() |>
+  str_trim() |>
+  (\(x) x[str_detect(x, "^\\d\\.\\d$")])()   # keep only numeric ratings
+
+# Confirm
+length(rating)
+rating
+```
+
+---
+
+# Question 5: Creating a Data Frame from Web-Scraped Data
+
+**Prompt:** Create a data frame called "top250_movies" by combining the three vectors you created earlier — "top_movies," "year," and "rating." Then save the data after sorting it in descending order of rating. Confirm that your work was done correctly by printing the top and bottom 6 rows.
+
+**Hint:** To combine the three vectors, the number of elements in each vector should be the same. Check it first using length(). If you converted the vector to a data frame, use nrow() instead.
+
+```{r}
+#| label: q5-create-dataframe
+
+# Verify all three vectors are equal length before combining
+length(top_movies)
+length(year)
+length(rating)
+
+# Combine into a data frame sorted by descending rating
+top250_movies <- tibble(
+  title  = top_movies,
+  year   = year,
+  rating = as.numeric(rating)
+) |>
+  arrange(desc(rating))
+
+# Confirm with top and bottom 6 rows
+head(top250_movies)
+tail(top250_movies)
+```
+
+---
+
+# Question 6: Replacing Values with NA
+
+**Context:** Use the following code to generate a "data" dataset and use it for Q6. The goal is to replace some values and characters with NA.
+
+**Hint:** Use the "naniar" package. It has several functions useful for this operation: replace_with_na(), replace_with_na_all(), replace_with_na_if(), and replace_with_na_at().
+
+```{r}
+#| label: q6-data-setup
+
+library(naniar)
+
+data <- tibble::tribble(
+  ~name,           ~x,  ~y,              ~z,
+  "N/A",           1,   "N/A",           -100,
+  "N A",           3,   "NOt available", -99,
+  "N / A",         NA,  "29",            -98,
+  "Not Available", -99, "25",            -101,
+  "John Smith",    -98, "28",            -1
+)
+
+data
+```
+
+## Q6.1 – Replace "N/A" across all character variables
+
+**Prompt:** Replace all elements with "N/A" with the proper missing value in R (e.g., "NA") across all character variables.
+
+```{r}
+#| label: q6-1
+
+data |>
+  replace_with_na_all(condition = ~.x == "N/A")
+```
+
+## Q6.2 – Replace "N/A", "N A", and "N / A" using all four functions
+
+**Prompt:** Replace all elements with "N/A", "N A", or "N / A" with a missing value in R (e.g., "NA") across all character variables. Use the four different functions to do the task.
+
+```{r}
+#| label: q6-2
+
+na_strings <- c("N/A", "N A", "N / A")
+
+# 1. replace_with_na() — specify columns explicitly
+data |>
+  replace_with_na(replace = list(name = na_strings, y = na_strings))
+
+# 2. replace_with_na_all() — applies condition across all columns
+data |>
+  replace_with_na_all(condition = ~.x %in% na_strings)
+
+# 3. replace_with_na_if() — applies only to character columns
+data |>
+  replace_with_na_if(is.character, condition = ~.x %in% na_strings)
+
+# 4. replace_with_na_at() — specify target columns by name
+data |>
+  replace_with_na_at(vars(name, y), condition = ~.x %in% na_strings)
+```
+
+## Q6.3 – Replace -99 and -98 across all numeric variables using all four functions
+
+```{r}
+library(dplyr)
+library(naniar)
+
+# 1. replace_with_na()
+# 1. replace_with_na() - applies to specified columns by name
+q6_replace_with_na <- replace_with_na(
+  data,
+  replace = list(
+    x = c(-99, -98),
+    z = c(-99, -98)
+  )
+)
+
+# 2. replace_with_na_all() — applies across all numeric columns
+q6_replace_with_na_all <- replace_with_na_all(
+  data,
+  condition = ~ .x %in% c(-99, -98)
+)
+
+# 3. replace_with_na_at() — applies to selected numeric columns
+numeric_cols <- names(data)[sapply(data, is.numeric)]
+
+q6_replace_with_na_at <- replace_with_na_at(
+  data,
+  .vars = numeric_cols,
+  condition = ~ .x %in% c(-99, -98)
+)
+
+# 4. replace_with_na_if() — applies where column is numeric
+q6_replace_with_na_if <- replace_with_na_if(
+  data,
+  .predicate = is.numeric,
+  condition = ~ .x %in% c(-99, -98)
+)
+
+q6_replace_with_na
+q6_replace_with_na_all
+q6_replace_with_na_at
+q6_replace_with_na_if
+
+
+```
+## Q6.4 – Favorite function and why
+
+**Prompt:** Out of the four functions you tried, which one is your favorite function and why?
+
+My favorite function is `replace_with_na_all()` because it is the most flexible and efficient when the same replacement condition applies across multiple columns. It avoids the need to specify each variable name individually, making it especially useful with large datasets where listing every column would be tedious. The condition syntax is also intuitive and easy to read.
+
+---
+
+# Question 7: Impact of GDP on Student/Teacher Ratio
+
+## Q7.1 – Import and filter student/teacher ratio data
+
+**Prompt:** For student/teacher ratio, use the following URL to read the data: https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2019/2019-05-07/student_teacher_ratio.csv. Examine the data. Explore the data to answer the following: (1) variables with missing values, (2) the years covered in the data and their distribution, (3) all the indicators and their distribution. Next, filter the data to include rows with 2016 "Secondary Education" and without missing values for "student_ratio." Save the data as "s_t_ratio_2nd_edu_2016". This new dataset should have 151 rows and 8 columns.
+
+```{r}
+#| label: q7-1
+
+library(lubridate)
+
+s_t_ratio_url <- "https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2019/2019-05-07/student_teacher_ratio.csv"
+
+s_t_ratio <- read_csv(s_t_ratio_url, show_col_types = FALSE)
+
+# Explore
+glimpse(s_t_ratio)
+summary(s_t_ratio)
+
+# Check for missing values
+colSums(is.na(s_t_ratio))
+
+# Year distribution
+s_t_ratio |> count(year)
+
+# Indicator distribution  
+s_t_ratio |> count(indicator)
+
+# Filter: 2016, Secondary Education, no NA in student_ratio
+s_t_ratio_2nd_edu_2016 <- s_t_ratio |>
+  filter(year == 2016,
+         indicator == "Secondary Education",
+         !is.na(student_ratio))
+
+# Should be 151 rows and 8 columns
+dim(s_t_ratio_2nd_edu_2016)
+s_t_ratio_2nd_edu_2016
+```
+## Q7.2: WDI Indicators for 2016
+
+**Q7.2:** Using the WDI package, search for GDP per capita and population,
+and create a dataset called "indicators_2016" that includes 2016 GDP per capita,
+population, the region, and the three-digit country code ("iso3c").
+
+```{r}
+# install.packages("WDI")  # install once if needed
+library(WDI)
+
+# Search for relevant indicators
+# WDIsearch("gdp per capita")   # run interactively to browse
+# WDIsearch("population")       # run interactively to browse
+
+# GDP per capita (current USD): NY.GDP.PCAP.CD
+# Total population: SP.POP.TOTL
+
+indicators_2016 <- WDI(
+  country = "all",
+  indicator = c(
+    gdp_per_capita = "NY.GDP.PCAP.CD",
+    population     = "SP.POP.TOTL"
+  ),
+  start = 2016,
+  end   = 2016,
+  extra = TRUE  # adds region, iso3c, etc.
+) |>
+  filter(region != "Aggregates") |>
+  select(iso3c, country, gdp_per_capita, population, region) |>
+  filter(!is.na(gdp_per_capita), !is.na(population))
+
+# Preview
+indicators_2016
+dim(indicators_2016)
+```
+
+## Q7.3: Join Datasets and Examine student_ratio Distribution
+
+**Q7.3:** Join the 2016 student/teacher ratio data with the WDI indicators dataset
+using the 3-digit country code. Examine the distribution of student_ratio, then
+visualize it with a log-transformed X-axis.
+
+```{r}
+library(ggplot2)
+
+# Join the two datasets by the 3-digit country code
+combined_2016 <- s_t_ratio_2nd_edu_2016 |>
+  inner_join(indicators_2016, by = c("country_code" = "iso3c"))
+
+dim(combined_2016)
+combined_2016
+```
+
+```{r}
+# Examine the distribution of student_ratio (note the long right tail)
+ggplot(combined_2016, aes(x = student_ratio)) +
+  geom_histogram(binwidth = 2, fill = "steelblue", color = "white") +
+  labs(
+    title    = "Distribution of Student/Teacher Ratio (2016, Secondary Education)",
+    subtitle = "Note the long right tail",
+    x        = "Student/Teacher Ratio",
+    y        = "Count"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+# Visualize again with log-transformed X-axis
+ggplot(combined_2016, aes(x = student_ratio)) +
+  geom_histogram(bins = 30, fill = "darkorange", color = "white") +
+  scale_x_log10() +
+  labs(
+    title    = "Distribution of Student/Teacher Ratio (Log Scale)",
+    subtitle = "X-axis log-transformed to address right skew",
+    x        = "Student/Teacher Ratio (log10 scale)",
+    y        = "Count"
+  ) +
+  theme_minimal()
+```
+
+## Q7.4: Impact of GDP on Student/Teacher Ratio
+
+**Q7.4:** Draw a chart showing the impact of GDP per capita on the
+student/teacher ratio. Map population to point size, region to color, add
+country name labels, a linear regression line, and all appropriate labels.
+
+```{r}
+# install.packages("ggrepel")  # install once if needed
+library(ggrepel)
+
+# Create the scatter plot
+ggplot(
+  combined_2016,
+  aes(
+    x      = gdp_per_capita,
+    y      = student_ratio,
+    size   = population,
+    color  = region
+  )
+) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(method = "lm", se = TRUE, color = "black", linewidth = 0.8,
+              aes(group = 1)) +
+  geom_text_repel(
+    aes(label = country),
+    size          = 2.5,
+    max.overlaps  = 15,
+    show.legend   = FALSE
+  ) +
+  scale_x_log10(labels = scales::comma) +
+  scale_size_continuous(
+    name   = "Population",
+    labels = scales::comma,
+    range  = c(2, 12)
+  ) +
+  scale_color_brewer(palette = "Set1", name = "Region") +
+  labs(
+    title    = "Impact of GDP per Capita on Student/Teacher Ratio (2016)",
+    subtitle = "Secondary Education | Point size = Population | Log-scale X-axis",
+    x        = "GDP per Capita (USD, log scale)",
+    y        = "Student/Teacher Ratio",
+    caption  = "Sources: UNESCO (student/teacher ratio) & World Bank WDI (GDP, population)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position  = "right",
+    plot.title       = element_text(face = "bold"),
+    plot.subtitle    = element_text(color = "gray40"),
+    panel.grid.minor = element_blank()
+  )
+```
+
+## Q7.5: Separate Charts by Region
+
+**Q7.5:** Create a separate chart by region (six charts using facet_wrap).
+
+```{r}
+ggplot(
+  combined_2016,
+  aes(
+    x     = gdp_per_capita,
+    y     = student_ratio,
+    size  = population,
+    color = region
+  )
+) +
+  geom_point(alpha = 0.7) +
+  geom_smooth(method = "lm", se = TRUE, color = "black",
+              linewidth = 0.6, aes(group = 1)) +
+  facet_wrap(~ region, ncol = 2, scales = "free") +
+  scale_x_log10(labels = scales::comma) +
+  scale_size_continuous(
+    name   = "Population",
+    labels = scales::comma,
+    range  = c(1, 8),
+    guide  = "none"
+  ) +
+  scale_color_brewer(palette = "Set1", guide = "none") +
+  labs(
+    title    = "GDP per Capita vs. Student/Teacher Ratio by Region (2016)",
+    subtitle = "Secondary Education | Axes free per panel | Log-scale X-axis",
+    x        = "GDP per Capita (USD, log scale)",
+    y        = "Student/Teacher Ratio",
+    caption  = "Sources: UNESCO & World Bank WDI"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    strip.text       = element_text(face = "bold", size = 9),
+    plot.title       = element_text(face = "bold"),
+    plot.subtitle    = element_text(color = "gray40"),
+    panel.grid.minor = element_blank()
+  )
+```
+
+# Question 8: Labelled Data
+
+## Q8.1: Import demo.sav and View Data Dictionary
+
+**Q8.1:** Read the "demo.sav" dataset and view the data directory showing
+variables, labels, values, and their labels.
+
+```{r}
+# install.packages("haven")   # install once if needed
+# install.packages("labelled") # install once if needed
+library(haven)
+library(labelled)
+
+# Read the SPSS file
+demo <- read_sav("data/demo.sav")
+
+# View overall structure
+glimpse(demo)
+```
+
+```{r}
+# View data dictionary: variable names, labels, value labels
+look_for(demo)
+```
+
+## Q8.2: Explore Employment-Related Variables
+
+**Q8.2:** Explore the employment-related variables: employ, retire, empcat, and
+jobsat. Use a table for each variable to show the data in the best possible way.
+
+```{r}
+library(dplyr)
+
+# employ: continuous numeric - use summary/percentile table
+cat("--- employ (years employed) ---
+")
+summary(demo$employ)
+
+# Frequency table with value labels for retire
+cat("
+--- retire (retirement status) ---
+")
+demo |>
+  mutate(retire_lbl = as_factor(retire)) |>
+  count(retire_lbl) |>
+  mutate(pct = round(n / sum(n) * 100, 1))
+```
+
+```{r}
+# empcat: employment category - frequency table
+cat("--- empcat (employment category) ---
+")
+demo |>
+  mutate(empcat_lbl = as_factor(empcat)) |>
+  count(empcat_lbl) |>
+  mutate(pct = round(n / sum(n) * 100, 1))
+```
+
+```{r}
+# jobsat: job satisfaction - frequency table
+cat("--- jobsat (job satisfaction) ---
+")
+demo |>
+  mutate(jobsat_lbl = as_factor(jobsat)) |>
+  count(jobsat_lbl) |>
+  mutate(pct = round(n / sum(n) * 100, 1))
+```
+
+## Q8.3: Charts for Job-Related Technology Ownership
+
+**Q8.3:** Explore the job-related technology ownership variables: wireless,
+multline, voice, pager, internet, callid, and callwait. Draw charts showing
+the count of people using each product.
+
+```{r}
+library(tidyr)
+
+# Define the tech variables
+tech_vars <- c("wireless", "multline", "voice", "pager",
+               "internet", "callid", "callwait")
+
+# Pivot to long format and compute counts
+tech_long <- demo |>
+  select(all_of(tech_vars)) |>
+  mutate(across(everything(), as_factor)) |>
+  pivot_longer(cols = everything(),
+               names_to  = "technology",
+               values_to = "owns") |>
+  count(technology, owns)
+
+# Bar chart: count of people who own each technology (owns = "Yes")
+tech_long |>
+  filter(owns == "Yes") |>
+  ggplot(aes(x = reorder(technology, -n), y = n, fill = technology)) +
+  geom_col(show.legend = FALSE) +
+  geom_text(aes(label = n), vjust = -0.4, size = 3.5) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(
+    title    = "Job-Related Technology Ownership",
+    subtitle = "Count of respondents who own each technology product",
+    x        = "Technology Product",
+    y        = "Number of Owners"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title       = element_text(face = "bold"),
+    panel.grid.major.x = element_blank()
+  )
+```
+
+# Question 9: Impact of Retirement on Job-Related Technology Use
+
+## Q9.1: Create total_job_tech Variable
+
+**Q9.1:** Create a new variable "total_job_tech" as the sum of all seven
+job-related technology variables. Then add a variable label.
+
+```{r}
+# install.packages("labelled")  # install once if needed
+library(labelled)
+
+# The tech variables are binary (0 = No, 1 = Yes)
+# Create total_job_tech as the row sum across the 7 tech variables
+demo <- demo |>
+  mutate(
+    total_job_tech = wireless + multline + voice + pager +
+                     internet + callid + callwait
+  )
+
+# Add a variable label
+var_label(demo$total_job_tech) <- "Total number of job-related technology products owned"
+
+# Confirm
+var_label(demo$total_job_tech)
+summary(demo$total_job_tech)
+```
+
+## Q9.2: Average Job-Tech by Employment Variables
+
+**Q9.2:** Create a table showing the average number of job-related technology
+products, separated by retire, empcat, and jobsat.
+
+```{r}
+# Average total_job_tech by retire
+cat("--- Average by Retirement Status ---
+")
+demo |>
+  mutate(retire_lbl = as_factor(retire)) |>
+  group_by(retire_lbl) |>
+  summarise(
+    n    = n(),
+    mean = round(mean(total_job_tech, na.rm = TRUE), 2),
+    sd   = round(sd(total_job_tech, na.rm = TRUE), 2)
+  )
+```
+
+```{r}
+# Average total_job_tech by empcat
+cat("--- Average by Employment Category ---
+")
+demo |>
+  mutate(empcat_lbl = as_factor(empcat)) |>
+  group_by(empcat_lbl) |>
+  summarise(
+    n    = n(),
+    mean = round(mean(total_job_tech, na.rm = TRUE), 2),
+    sd   = round(sd(total_job_tech, na.rm = TRUE), 2)
+  )
+```
+
+```{r}
+# Average total_job_tech by jobsat
+cat("--- Average by Job Satisfaction ---
+")
+demo |>
+  mutate(jobsat_lbl = as_factor(jobsat)) |>
+  group_by(jobsat_lbl) |>
+  summarise(
+    n    = n(),
+    mean = round(mean(total_job_tech, na.rm = TRUE), 2),
+    sd   = round(sd(total_job_tech, na.rm = TRUE), 2)
+  )
+```
+
+## Q9.3: Interpretation of Results
+
+**Q9.3:** From the comparisons of average job-related technology product
+ownership by retirement status, employment category, and job satisfaction:
+
+- **Retirement status (retire):** Retired respondents tend to own fewer
+  job-related technology products than non-retired respondents. This is
+  expected, as retired individuals no longer need work-related technology
+  tools to perform professional tasks.
+
+- **Employment category (empcat):** Those in higher employment categories
+  (e.g., managers or full-time professional employees) tend to own more
+  job-related technologies compared to part-time or lower-category workers.
+  This suggests that job demands and organizational resources drive technology
+  adoption.
+
+- **Job satisfaction (jobsat):** There appears to be a positive association
+  between job satisfaction and technology ownership. Employees who are more
+  satisfied with their jobs may work in environments that provide better
+  tools and technology, or they may be more engaged and productive workers
+  who actively use more technology products.
+
+Overall, employment engagement is positively associated with higher
+job-related technology adoption, while retirement is associated with lower
+ownership, which aligns with practical expectations.
+
+# Question 10: Job-Related Technology Product Ownership Proportions
+
+**Q10:** Create a chart showing the proportions of those who own each of the
+six job-related technology products. Show proportions on bars, add 95%
+confidence interval error bars (Mean +/- 1.96 * SE), reorder in descending
+order of proportion, and make the chart presentable.
+
+Note: The assignment asks for six products here (wireless, multline, voice,
+pager, internet, callid) even though Q8.3 included seven (adding callwait).
+
+```{r}
+# Define the 6 tech variables for Q10
+tech6_vars <- c("wireless", "multline", "voice", "pager", "internet", "callid")
+
+# Compute proportion, SE, and confidence intervals for each tech variable
+tech_props <- demo |>
+  select(all_of(tech6_vars)) |>
+  summarise(across(
+    everything(),
+    list(
+      prop = ~mean(., na.rm = TRUE),
+      n    = ~sum(!is.na(.)),
+      sd   = ~sd(., na.rm = TRUE)
+    )
+  )) |>
+  pivot_longer(
+    cols      = everything(),
+    names_to  = c("technology", ".value"),
+    names_sep = "_"
+  ) |>
+  mutate(
+    se     = sd / sqrt(n),
+    ci_low = prop - 1.96 * se,
+    ci_hi  = prop + 1.96 * se,
+    # Clip CI to [0, 1]
+    ci_low = pmax(ci_low, 0),
+    ci_hi  = pmin(ci_hi, 1)
+  )
+
+tech_props
+```
+
+```{r}
+# Plot
+tech_props |>
+  mutate(technology = reorder(technology, prop)) |>
+  ggplot(aes(x = technology, y = prop, fill = technology)) +
+  geom_col(show.legend = FALSE) +
+  geom_errorbar(
+    aes(ymin = ci_low, ymax = ci_hi),
+    width = 0.25,
+    color = "black",
+    linewidth = 0.7
+  ) +
+  geom_text(
+    aes(label = scales::percent(prop, accuracy = 0.1)),
+    hjust = -0.2,
+    size  = 3.5
+  ) +
+  scale_y_continuous(
+    labels = scales::percent,
+    limits = c(0, 1.05)
+  ) +
+  scale_fill_brewer(palette = "Set2") +
+  coord_flip() +
+  labs(
+    title    = "Proportion of Respondents Owning Job-Related Technology Products",
+    subtitle = "Error bars represent 95% confidence intervals (Mean +/- 1.96 * SE)",
+    x        = "Technology Product",
+    y        = "Proportion of Owners",
+    caption  = "Data: demo.sav | Products ordered by ownership proportion (ascending)"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    plot.title       = element_text(face = "bold"),
+    plot.subtitle    = element_text(color = "gray40"),
+    panel.grid.major.y = element_blank()
+  )
+```
